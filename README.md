@@ -87,8 +87,19 @@ MYFERENCE_CONTRACT_ADDRESS=0x...
 MYFERENCE_SETTLEMENT_PRIVATE_KEY=...  # deployment secret manager, never source control
 MYFERENCE_CHAIN_START_BLOCK=...
 MYFERENCE_WEB_ORIGIN=https://myference.xyz
+MYFERENCE_AUTH_DOMAIN=myference.xyz          # wallet sign-in domain; defaults to localhost
 MYFERENCE_EXPLORER_URL=https://testnet.monadexplorer.com
 ```
+
+Optional overrides:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `MYFERENCE_WEB_ORIGIN` | `http://127.0.0.1:5173` | Only origin allowed to call the auth API; an `https://` origin also turns on secure cookies |
+| `MYFERENCE_AUTH_DOMAIN` | `localhost` | Domain used for wallet sign-in; set it to the web host in any shared deployment |
+| `MYFERENCE_LISTEN_ADDR` | `0.0.0.0:$PORT`, else `127.0.0.1:8080` | Explicit bind address |
+| `MYFERENCE_ALLOW_LOCAL_CHAIN` | unset | Set to `true` to accept an RPC that is not Monad testnet (chain 10143), e.g. a local Anvil node |
+| `MYFERENCE_TLS_CERT`, `MYFERENCE_TLS_KEY` | unset | Terminate TLS in-process (see below) |
 
 Then run:
 
@@ -97,6 +108,20 @@ go run ./server/cmd/myference-server
 ```
 
 The server binds to `127.0.0.1:8080` by default and automatically uses `0.0.0.0:$PORT` on managed hosts such as Render. It exposes `/relay`, `/v1/chat/completions`, native Anthropic `/v1/messages`, `/healthz`, wallet/device authentication, marketplace/account APIs, and ticketed SSE. Set both `MYFERENCE_TLS_CERT` and `MYFERENCE_TLS_KEY` when terminating TLS in-process, or keep it on loopback behind a TLS reverse proxy.
+
+## Local development
+
+Start the test PostgreSQL service and point the database-backed tests at it. Without `MYFERENCE_TEST_DATABASE_URL`, those tests skip rather than fail, so a plain `go test ./...` can pass without exercising them.
+
+```bash
+docker compose up -d postgres
+export MYFERENCE_TEST_DATABASE_URL='postgres://myference:myference@127.0.0.1:5432/myference_test?sslmode=disable'
+go test ./...
+```
+
+Tests behind the `integration` build tag (chain, settlement, realtime, Ollama, Docker runner) run only with `go test -tags=integration ./...`. Chain and settlement tests also need `MYFERENCE_TEST_RPC_URL` (a local Anvil node works); Ollama tests need `MYFERENCE_TEST_OLLAMA_MODEL`.
+
+To point the provider CLI at a non-production web app, set `MYFERENCE_WEB_URL` or pass `--web`.
 
 ## Render deployment
 
